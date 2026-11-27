@@ -29,3 +29,11 @@ seaborn>=0.13.0
 
 # Utilities
 tqdm>=4.66.0
+
+# Grammar-engine baselines (scripts/grammar_baseline, --processor-classes *_tagging). Tested: xgrammar 0.2.3 / 0.2.9,
+# llguidance 1.9.1.
+xgrammar>=0.2.3
+llguidance>=1.9.1
+
+# Tests (tests/)
+pytest>=8.0

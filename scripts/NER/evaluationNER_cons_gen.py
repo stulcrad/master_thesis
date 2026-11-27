@@ -35,6 +35,7 @@ from utils.semin_metrics import compute_overlap_counts, f1_from_counts
 from utils.TokTrie import build_toktrie_from_tokenizer
 from utils.TrieSpanConstrainedProcessor import TrieSpanConstrainedProcessor
 from utils.TrieSpanConstrainedProcessorTokenAware import TrieSpanConstrainedProcessorTokenAware
+from utils.grammar_tagging import GrammarTaggingFactory
 from utils.system_prompts import SYSTEM_PROMPT_CONSTR_GEN, SYSTEM_PROMPT_CONSTR_GEN_UNER
 from utils.model_reasoning_utils import reasoning_ended
 from utils.model_registry import get, resolve_sampling
@@ -74,6 +75,18 @@ parser.add_argument("--brevity-hint", action="store_true",
                          "study (task 10) has a control arm; logged per run so its effect is measurable.")
 parser.add_argument("--shard", type=str, default=None,
                     help="Optional: i/N - shard the dataset into N shards and run only shard i.")
+parser.add_argument("--processor-classes", type=str, nargs="+", default=["token_aware"],
+                    choices=["token_aware", "whole_sequence", "xgrammar_tagging", "llguidance_tagging"],
+                    help="Constraints to evaluate in constrained mode. The *_tagging ones compile a per-input grammar "
+                         "on an off-the-shelf engine (utils.grammar_tagging); reasoning off only.")
+parser.add_argument("--results-root", type=str, default=None,
+                    help="Write CSVs and prediction JSONLs here instead of the publication results root. Use it for any "
+                         "extra run (e.g. the grammar baselines): CSV names do not include the processor class and "
+                         "JSONLs are truncated on open, so writing into the publication root overwrites its files.")
+parser.add_argument("--eval-modes", type=str, nargs="+", default=["unconstrained", "constrained"],
+                    choices=["unconstrained", "constrained"],
+                    help="Decoding modes to run. Drop 'unconstrained' when only adding constrained arms to an "
+                         "existing run.")
 
 
 # -------------------------
@@ -130,23 +143,35 @@ repetition_penalty = args.repetition_penalty
 
 EVAL_INTERVAL = 100
 
-# Evaluate both decoding modes in one run.
-EVAL_MODES = ["unconstrained", "constrained"]
+# Evaluate both decoding modes in one run by default.
+EVAL_MODES = args.eval_modes
 
 # Results root. Thesis runs live in Experiment_results/ and are FROZEN (cited in the thesis); publication runs go here
 # so the two are trivially separable by eye.
 RESULTS_ROOT = "/home/stulcrad/master_thesis/Experiment_results_publication"
 # Full UNER (7,523 examples, no --max-examples) for the Semin et al. comparison, own root so the capped runs survive.
 # RESULTS_ROOT = "/home/stulcrad/master_thesis/Experiment_results_publication_full"
+if args.results_root:
+    RESULTS_ROOT = args.results_root
 
-# Processor class is only used for constrained mode. PROCESSOR_CLASSES = ["whole_sequence", "token_aware"]
-PROCESSOR_CLASSES = ["token_aware"] # Use only token_aware for publication runs, since it is the better-performing one.
+# Processor class is only used for constrained mode. Publication runs use only token_aware; the per-input grammar
+# baselines (xgrammar_tagging, llguidance_tagging) answer the reviewers' "why not a grammar engine" question.
+PROCESSOR_CLASSES = args.processor_classes
+GRAMMAR_CLASSES = {"xgrammar_tagging", "llguidance_tagging"}
+if GRAMMAR_CLASSES & set(PROCESSOR_CLASSES) and reasoning_model:
+    raise SystemExit("the per-input grammar baselines support reasoning off only (--no-enable-thinking)")
 
 # Load the seqeval metric for span-level evaluation
 seqeval = evaluate.load("seqeval")
 
 # labels/results_dir depend only on --dataset, not --subset, so this is free -- no data load needed to resolve them.
 labels_for_constrained, results_dir = ner_dataset_info(args.dataset)
+
+# One factory per grammar engine: the engine's tokenizer tables are built once, a grammar is compiled per input.
+grammar_factories = {
+    cls: GrammarTaggingFactory(cls, tokenizer, model, labels_for_constrained)
+    for cls in PROCESSOR_CLASSES if cls in GRAMMAR_CLASSES
+}
 
 # One job per subset would need 380 submissions for a 10-arm sweep (1 CoNLL + 18 UNER treebanks); the cluster caps
 # SUBMITTED jobs at 200. Looping subsets here keeps the model resident, which also removes redundant weight loads per
@@ -331,6 +356,8 @@ for subset in subsets_to_run:
                                 model_eos_token_id=model.generation_config.eos_token_id,
                                 tokenizer_eos_token_id=tokenizer.eos_token_id,
                             )
+                        elif processor_class in GRAMMAR_CLASSES:
+                            processor = grammar_factories[processor_class](input_text)
                         else:
                             processor = TrieSpanConstrainedProcessor(
                                 labels_for_constrained,

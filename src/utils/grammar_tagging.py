@@ -26,7 +26,8 @@ characters), 12 of 1,329 (2,676) and 35 of 2,929 (5,284). Each of these steps is
 there is no other difference with build_ebnf on XGrammar and with build_lark on llguidance without forced tokens.
 With llguidance's default forced tokens (used by GrammarTaggingFactory), llguidance also leaves one Token-Aware token
 out of its mask at a few steps (1 of 504 at 1,081 characters, 2 of 1,329 at 2,676), where it forces the canonical
-token. tests/test_grammar_tagging.py pins this.
+token. tests/test_grammar_tagging.py checks the property (forced tokens off); the counts are from a separate
+measurement.
 
 What else differs is the tokenization: a grammar engine admits every token whose bytes keep the output in the
 language, while the processors copy along the input's own tokens and write tags in one fixed tokenization.
@@ -147,7 +148,7 @@ def llguidance_limits():
 
     No limit lifts llguidance's 16-bit cap on grammar symbols (`grammar.symbols.len() < u16::MAX`). How far an input
     gets depends on the encoding. Measured with llguidance 1.9.1 on CoNLL-2003 text:
-      - build_lark (shared character rules), 2.83 symbols per character: compiles at 23,209 characters, not at 25,006;
+      - build_lark (shared character rules), 2.81 symbols per character: compiles at 23,209 characters, not at 25,006;
       - build_lark(shared_chars=False), inline literals, 6.6 symbols per character: compiles at 9,712, not at 9,919.
     A single-regex encoding of the whole language has no symbol cap (100k characters with raised lexer limits; see
     scripts/grammar_baseline/engines/README.md).
@@ -274,6 +275,7 @@ class GrammarTaggingFactory:
     def __init__(self, engine: str, tokenizer, model, labels: List[str]):
         self.engine = engine
         self.labels = labels
+        self.tokenizer = tokenizer
         if engine == "xgrammar_tagging":
             import xgrammar as xgr
 
@@ -292,6 +294,10 @@ class GrammarTaggingFactory:
             raise ValueError(f"unknown grammar engine {engine!r}")
 
     def __call__(self, input_text: str) -> LogitsProcessor:
+        # The grammar spells the raw text, so the model must be able to emit exactly its bytes. A tokenizer that
+        # normalizes (Qwen3 applies NFC) cannot, and the gold tokenization would be rejected at the first change.
+        if self.tokenizer.decode(self.tokenizer.encode(input_text, add_special_tokens=False)) != input_text:
+            raise ValueError("tokenizer does not round-trip the input text (normalization); grammar cannot match it")
         if self.engine == "xgrammar_tagging":
             import xgrammar as xgr
 

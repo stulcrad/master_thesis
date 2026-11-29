@@ -37,7 +37,7 @@ else
     134) ST="abort" ;;
     *) ST="exit_$RC" ;;
   esac
-  TAIL="$(tail -c 400 "$ERR" | tr '\n"\\' '   ')"
+  TAIL="$(tail -c 400 "$ERR" | tr -c '[:print:]' ' ' | tr '"\\' '  ')"
   N="$(basename "$INPUT")"
   echo "{\"engine\": \"llguidance\", \"config\": \"$CONFIG\", \"version\": null, \"input\": \"$N\", \"chars\": null, \"status\": \"$ST\", \"error\": \"$TAIL\", \"compile_s\": null, \"held_after_compile_mb\": null, \"peak_mb\": null, \"step_ms_mean\": null, \"step_ms_max\": null, \"last_step_ms\": null, \"accepts_end\": null, \"stack\": \"$STACK\", \"exit_code\": $RC}"
 fi

@@ -612,6 +612,13 @@ def test_factory_edge_inputs(engine, case, tok):
         seq = torch.cat([seq, torch.tensor([[t]])], 1)
 
 
+@pytest.mark.parametrize("engine", FACTORY_ENGINES)
+def test_factory_rejects_normalized_input(engine, tok):
+    """A decomposed e + U+0301 comes back precomposed from Qwen3's tokenizer, so no grammar over it can be matched."""
+    with pytest.raises(ValueError, match="round-trip"):
+        GrammarTaggingFactory(engine, tok, hf_model_stub(tok), ["PER"])("cafe\u0301 x")
+
+
 # 11. engines/llguidance/token_grammar.py: Token-Aware as a token-id grammar -------------------------------------
 
 TOKEN_GRAMMAR_PY = Path(__file__).resolve().parents[1] / "scripts/grammar_baseline/engines/llguidance/token_grammar.py"

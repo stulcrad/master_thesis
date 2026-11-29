@@ -16,7 +16,7 @@ if [ -n "$line" ]; then
   printf '%s\n' "$line"
 else
   case $rc in 124) st="timeout";; 137) st="killed_oom_or_sigkill";; 139) st="segfault";; 134) st="abort_or_rust_panic";; *) st="crash_exit_$rc";; esac
-  err="$(tail -c 300 "$ERR" | tr '\n"\\' '   ')"
+  err="$(tail -c 300 "$ERR" | tr -c '[:print:]' ' ' | tr '"\\' '  ')"
   printf '{"engine": "kbnf", "config": "%s", "input": "%s", "status": "%s", "error": "%s"}\n' "$cfg" "$(basename "$inp")" "$st" "$err"
 fi
 rm -f "$ERR"

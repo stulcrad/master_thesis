@@ -279,7 +279,7 @@ truncated inputs (`--max-chars`, `--truncate`) and from other runs of the same c
   - inline literals (`perchar`, `build_lark` as recorded), about 6.6 symbols per character: fails at 10k
     *(threshold runs: compiles at 9,712 characters, not at 9,919)*;
   - each distinct character declared once as a lowercase rule (`sharedterm`, the same grammar as
-    `build_lark(shared_chars=True)`), 2.83 symbols per character: runs at 23,209 characters, fails at 25k;
+    `build_lark(shared_chars=True)`), 2.81 symbols per character: runs at 23,209 characters, fails at 25k;
   - shared rules with 2 rules per character (`sharedterm2`): runs at 32,536, fails at 50k;
   - word-level grammar: runs at 25k, fails at 50k.
 - **Left-linear grammar.** Every regular language has a left-linear grammar (`leftrec`). With shared character rules

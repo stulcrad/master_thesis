@@ -5,8 +5,9 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --gres=gpu:1
 #SBATCH --job-name=gb_bs64
-#SBATCH --output=/home/stulcrad/mt_grammar_baseline_runs/logs/%x_%j.out
-#SBATCH --error=/home/stulcrad/mt_grammar_baseline_runs/logs/%x_%j.err
+#SBATCH --output=logs/%x_%j.out
+#SBATCH --error=logs/%x_%j.err
+# (log paths are relative to the submit directory; create logs/ first)
 #
 # Grammar-baseline experiment: one processor arm, Qwen3-8B, CoNLL-2003, batch size 64, reasoning off.
 # Usage: sbatch run_arm.batch <arm> "<seeds>" <results_root>

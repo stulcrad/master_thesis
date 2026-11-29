@@ -71,14 +71,14 @@ python scripts/data/prepare_semin_data.py  # Semin et al.'s metrics.py, needed b
 repo's JSON-schema XGrammar baseline (`evaluationNER_HF_context.py --xgrammar`) uses it as well. For this baseline,
 install 0.2.5.post1 after it (`pip install xgrammar==0.2.5.post1`; the XGrammar tests pass with it). Versions 0.2.6
 to 0.2.9 have a memory regression that grows with the square of the input length (see "XGrammar 0.2.9" below).
-0.2.9 is the latest release, and the code that causes it is unchanged on XGrammar's main branch (2026-11-18).
+0.2.9 is the latest release, and the code that causes it is unchanged on XGrammar's main branch (built and measured at 3fe3932, 2026-11-18).
 `GrammarTaggingFactory` therefore warns once per process for 0.2.6 and every later version when an input is longer
 than 5,000 characters, until a release with a fix has been measured.
 
 ## How to run
 
 ```bash
-# 1. Tests (tokenizers and the CoNLL-2003 dataset, no model; 40–50 s on an idle 8-core machine, slower when it
+# 1. Tests (tokenizers and the CoNLL-2003 dataset, no model; 40–50 s on an idle 4-core / 8-thread machine, slower when it
 #    is shared; --runslow adds the slow tests, about 2 min)
 pytest tests/ [--runslow]
 
@@ -121,7 +121,7 @@ With shared character rules llguidance compiles inputs up to ~23k characters of 
 input (at most 10.5k characters) should fit. 10.5k-character inputs from en_ewt and zh_gsd compile; en_ewt failed
 with the inline encoding.
 
-## Results so far (local machine: 8 CPU cores, GTX 1650 4 GB, 12 GB RAM)
+## Results so far (local machine: 4 cores / 8 threads, GTX 1650 4 GB, 12 GB RAM)
 
 Sections 1–3 used XGrammar 0.2.3 unless marked 0.2.9, llguidance 1.9.1, and `build_lark` with inline literals.
 The shared-rule encoding gives the same llguidance masks, so the static and decoding results stand; its effect is
@@ -173,7 +173,7 @@ Real CoNLL text with gold tags. The whole tagged output is walked, computing the
 - **XGrammar's self-report:** its `memory_size_bytes` (column `xgr_rep` in the summary) overstates real memory by
   120× or more in 0.2.3 (up to about 1,500× at 2.7k), and in 0.2.9 it misses the growth during decoding; ignore
   it.
-- **Versions:** XGrammar 0.2.3, llguidance 1.9.1 with inline literals ("per-char"), on 8 cores.
+- **Versions:** XGrammar 0.2.3, llguidance 1.9.1 with inline literals ("per-char"), on 4 cores / 8 threads.
 
 | Input chars | Token-Aware | XGrammar per-char | XGrammar 2 rules/char | XGrammar word-level | llguidance per-char, defaults | llguidance per-char, raised limits, unlimited stack | llguidance 2 rules/char | llguidance word-level |
 |---|---|---|---|---|---|---|---|---|
@@ -218,7 +218,9 @@ parser state properties (#706)", first released in 0.2.6.
 - 0.2.5.post1, the release before, is linear: 79 MB at 10k, 463 MB at 100k, with default settings.
 - A patched 0.2.9 that keys the cache by (rule, state) removes the growth, with identical masks: 111 MB at 10k,
   777 MB at 100k. Its compile time still grows about as n^2.3 from 10k to 100k (2.3 s to 469 s).
-- 0.2.8 lies in the affected range but was not measured.
+- 0.2.7 and 0.2.8 (the paper's cluster version) were not run on the tagging grammar. On a synthetic chain grammar they
+  grow like 0.2.6 and 0.2.9 (287 MiB per matcher at 10,000 rules; 0.2.5.post1: 0.4 MiB), and so does a source build of
+  main at 3fe3932 (campaign measurements, not in the repo).
 
 Peak memory and compile time from the first round:
 
@@ -237,8 +239,9 @@ with spikes up to 5.6 ms. 0.2.3 pays a superlinear cost at compile time and 0.2.
 ## Scaling to 100k characters, second round (`engines/`)
 
 The scripts are in `engines/` and described in [engines/README.md](engines/README.md). The 171 runs, and 3 steps
-recorded as skipped, are in `results/engines_scale.jsonl`. The protocol is that of section 3, extended to 100k
-characters, with each run in a fresh process. The Qwen3-8B tokenization of the CoNLL-2003 gold tagging is walked with the full mask computed before
+recorded as skipped, are in `results/engines_scale.jsonl`. The protocol is like section 3's, extended to 100k
+characters, with two changes: the engines walk the canonical tokenization of the gold tagging (section 3 walked the
+Token-Aware path), and the baseline is taken after malloc_trim. Each run is a fresh process. The Qwen3-8B tokenization of the CoNLL-2003 gold tagging is walked with the full mask computed before
 every token. Every gold token must be allowed, and the end accepted. Token-Aware walks its own tokenization. Memory
 is the peak above the resident set before the grammar is built. Times are the mean per step of the walk: the full
 mask for XGrammar, kbnf and Token-Aware (its allowed set), and the mask plus consuming the token for llguidance and

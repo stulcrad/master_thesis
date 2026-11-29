@@ -160,6 +160,21 @@ def key(engine, config, n, args):
     return f"{engine}|{config}|{n}|{' '.join(args)}"
 
 
+def skip_recorded(engine, config, input_n):
+    """True if OUT already holds a scale_skip row for this step (a resume must not append it again)."""
+    if not os.path.exists(OUT):
+        return False
+    for line in open(OUT):
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if (d.get("phase") == "scale_skip" and d.get("engine") == engine and d.get("config") == config
+                and d.get("input_n") == input_n):
+            return True
+    return False
+
+
 def load_done():
     done = {}
     if os.path.exists(OUT):
@@ -357,6 +372,8 @@ def main():
                 if est > EXTRAP_LIMIT_MB:
                     stopped = f"skipped_extrapolated (est {est:.0f} MB, exponent {ex[1]:.2f})"
                     log(f"SKIP {k}: {stopped}")
+                    if skip_recorded(sr["engine"], sr["config"], st["n"]):
+                        continue
                     with open(OUT, "a") as f:
                         f.write(json.dumps(dict(engine=sr["engine"], config=sr["config"], chars=CHARS[st["n"]],
                                                 input_n=st["n"], status="skipped_extrapolated",

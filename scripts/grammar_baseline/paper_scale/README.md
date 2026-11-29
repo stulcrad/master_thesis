@@ -89,5 +89,10 @@ For reference, the paper's context-based prompting on the same shard: hard 86.50
 gap between constrained tagging and context-based prompting in this cell shrinks from ~15 to ~2 points with a grammar
 engine. This is one cell; do not generalize to other datasets.
 
-gemma-4-31B-it (control; 0.6% word cuts under Token-Aware): running. Prediction: no gain.
-Qwen3.8-27B second shard: queued.
+FINAL (both shards, 54 paired generations): Token-Aware 69.22 +- 5.48 (seeds 75.23 / 67.95 / 64.50), XGrammar 84.92 +- 1.13
+(85.76 / 83.63 / 85.36); paired hard +15.82 [+11.92, +20.81], p < 0.001, grammar better in 53 of 54; soft +16.76
+[+13.36, +20.68]; word cuts 51.0% vs 0.1%; wrong text 0/54 in both. Context-based prompting for this cell: 86.72 +- 0.36.
+
+gemma-4-31B-it control (seeds 42 and 43; seed 44 cancelled to save GPU time), 36 paired generations: Token-Aware 87.07
++- 0.39, XGrammar 87.07 +- 0.60; paired hard 0.00 [-0.41, +0.41], p = 0.99, 18 wins / 15 losses; soft +0.18 [-0.11, +0.47];
+word cuts 0.4% vs 0.0%; wrong text 0/36. No gain where Token-Aware does not cut words, as the tokenizer explanation predicts.

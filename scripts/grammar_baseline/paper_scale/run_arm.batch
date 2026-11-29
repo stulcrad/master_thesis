@@ -1,0 +1,43 @@
+#!/bin/bash
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --mem=64G
+#SBATCH --cpus-per-task=4
+#SBATCH --gres=gpu:1
+#SBATCH --job-name=gb_bs64
+#SBATCH --output=/home/stulcrad/mt_grammar_baseline_runs/logs/%x_%j.out
+#SBATCH --error=/home/stulcrad/mt_grammar_baseline_runs/logs/%x_%j.err
+#
+# Grammar-baseline experiment: one processor arm, Qwen3-8B, CoNLL-2003, batch size 64, reasoning off.
+# Usage: sbatch run_arm.batch <arm> "<seeds>" <results_root>
+# env: MAXEX (default 1152), MODEL (default Qwen/Qwen3-8B), EXTRA (extra args, e.g. "--shard 0/2")
+# Runs from the detached worktree ~/mt_grammar_baseline (branch grammar-baseline) so the main checkout is untouched.
+# llguidance lives in ~/mt_gb_pylib (installed with --target), so the shared venv is untouched as well.
+
+ARM="$1"; SEEDS="$2"; ROOT="$3"; MAXEX="${MAXEX:-1152}"; MODEL="${MODEL:-Qwen/Qwen3-8B}"; EXTRA="${EXTRA:-}"
+[ -n "$ARM" ] && [ -n "$SEEDS" ] && [ -n "$ROOT" ] || { echo "usage: run_arm.batch ARM SEEDS ROOT"; exit 2; }
+
+cd ~/mt_grammar_baseline || exit 1
+# Batch shells do not always get the Lmod functions (ml/module) that init_environment_python.sh relies on.
+# /etc/profile.d/lmod.sh returns early when SLURM_NODELIST is set, so hide it while sourcing.
+if ! type ml >/dev/null 2>&1; then
+    _snl="$SLURM_NODELIST"; unset SLURM_NODELIST
+    source /etc/profile.d/lmod.sh
+    export SLURM_NODELIST="$_snl"
+fi
+source ~/master_thesis/init_environment_python.sh
+python -c "import sys" || { echo "python does not start; module setup failed"; exit 3; }
+# The worktree's src must win over any .pth entry of the venv pointing at the main checkout.
+export PYTHONPATH="$HOME/mt_grammar_baseline/src:$HOME/mt_gb_pylib${PYTHONPATH:+:$PYTHONPATH}"
+export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:-4}"
+# llguidance's Lark compiler recurses once per grammar rule; batch-64 inputs need more than the 8 MB default.
+ulimit -s unlimited
+
+echo "model=$MODEL extra=$EXTRA node=$(hostname -s) arm=$ARM seeds=$SEEDS maxex=$MAXEX root=$ROOT commit=$(git rev-parse --short HEAD)"
+python -c "import utils.grammar_tagging as g, xgrammar; print('grammar_tagging:', g.__file__, 'xgrammar', xgrammar.__version__)"
+nvidia-smi -L
+
+# shellcheck disable=SC2086
+python scripts/NER/evaluationNER_cons_gen.py --model "$MODEL" --dataset conll2003 --batch_size 64 \
+    --max-examples "$MAXEX" --max-new-tokens 18000 --seeds $SEEDS --no-enable-thinking \
+    --eval-modes constrained --processor-classes $ARM --results-root "$ROOT" $EXTRA

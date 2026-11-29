@@ -24,3 +24,9 @@ Experiment_results_publication_full/**/Predictions/
 # scripts/data/prepare_semin_data.py --with-multigec.
 data/semin/multigec/
 Experiment_results/**/Predictions/
+
+# Engine benchmarks (scripts/grammar_baseline/engines): regenerated CoNLL-2003 inputs (dataset text, never commit),
+# per-engine `pip --target` installs and the GGUF, and the results/logs of new runs.
+scripts/grammar_baseline/engines/inputs/
+scripts/grammar_baseline/engines/libs/
+scripts/grammar_baseline/engines/runs/

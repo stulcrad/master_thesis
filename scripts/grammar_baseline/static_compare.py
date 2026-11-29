@@ -13,7 +13,7 @@ No model and no GPU are needed, only the tokenizer.
 Usage:
     python scripts/grammar_baseline/static_compare.py --model Qwen/Qwen3-8B --n-bs1 200 --n-bs64 6 --out static_qwen3-8b.json
 
-Run under `ulimit -s unlimited`: llguidance overflows the default 8 MB stack on the batch-64 inputs.
+No `ulimit` is needed: utils.grammar_tagging.llguidance_matcher compiles the llguidance grammar on a large-stack thread.
 """
 import argparse
 import json
@@ -31,7 +31,8 @@ from utils.TokTrie import build_toktrie_from_tokenizer
 from utils.TrieSpanConstrainedProcessor import TrieSpanConstrainedProcessor
 from utils.TrieSpanConstrainedProcessorTokenAware import TrieSpanConstrainedProcessorTokenAware
 from utils.span_datasets import load_ner_dataset, bio_tags_to_char_spans
-from utils.grammar_tagging import build_ebnf, build_lark, llguidance_limits, OPEN_PREFIX, OPEN_SUFFIX, CLOSE
+from utils.grammar_tagging import (build_ebnf, build_lark, llguidance_limits, llguidance_matcher, OPEN_PREFIX,
+                                  OPEN_SUFFIX, CLOSE)
 
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 parser.add_argument("--model", required=True, help="HF id whose tokenizer is used.")
@@ -74,7 +75,7 @@ def run_input(text, target):
     xm = xgr.GrammarMatcher(xgr_compiler.compile_grammar(build_ebnf(text, LABELS)))
     rec["xgr_compile_s"] = time.perf_counter() - t0
     t0 = time.perf_counter()
-    lm = llguidance.LLMatcher(llg_tok, llguidance.grammar_from("lark", build_lark(text, LABELS)), limits=llguidance_limits())
+    lm = llguidance_matcher(llg_tok, build_lark(text, LABELS), limits=llguidance_limits())
     rec["llg_init_s"] = time.perf_counter() - t0
     ta, ws = make_processor(TrieSpanConstrainedProcessorTokenAware, text), make_processor(TrieSpanConstrainedProcessor, text)
 
@@ -162,5 +163,6 @@ for kind in ("bs1", "bs64"):
         if SS:
             print(f"    state {st:10s} {len(SS):6d} steps: xgrammar extra at {np.mean([s['xgr_extra'] > 0 for s in SS]) * 100:5.1f}%, "
                   f"llguidance extra at {np.mean([s['llg_extra'] > 0 for s in SS]) * 100:5.1f}%")
-    print(f"  Token-Aware tokens a grammar rejects (Token-Aware may open a tag before a standalone space token): "
+    print(f"  Token-Aware tokens a grammar rejects (tags before a space: a lone ' ' input token or the second space of "
+          f"a '  ' token; for llguidance also tokens its forced-token logic leaves out): "
           f"xgrammar {int(f('ta_not_in_xgr').sum())}, llguidance {int(f('ta_not_in_llg').sum())}")

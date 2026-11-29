@@ -15,7 +15,8 @@ Engine configurations (--configs):
     xgrammar-2rules     per-character grammar without the t_i rules (2 instead of 3 rules per character)
     xgrammar-word       tags only at whitespace word boundaries (2 rules per word; a smaller language, enough for
                         CoNLL/UNER, whose gold spans are word-aligned, but not for in-word spans such as ESA-MT's)
-    llguidance          llguidance, per-character grammar (utils.grammar_tagging.build_lark), default parser limits
+    llguidance          llguidance, per-character grammar (utils.grammar_tagging.build_lark with shared_chars=False,
+                        the inline-literal encoding of results/scaling_*.jsonl), default parser limits
     llguidance-raised   same, with utils.grammar_tagging.llguidance_limits()
     llguidance-2rules   2 rules per character, raised limits
     llguidance-word     word-boundary grammar, raised limits
@@ -64,6 +65,11 @@ def peak_mb():
     return _status_mb("VmHWM")
 
 
+def _empty_input(fmt):
+    """Grammar of an empty input: only the empty output (a span must hold a character)."""
+    return 'root ::= ""' if fmt == "ebnf" else 'start: ""'
+
+
 def _render(rules, fmt):
     """rules: list of (name, [alternative, ...]), an alternative being a list of literals ('"x"') and rule names.
     The first rule is the start rule. fmt: 'ebnf' (XGrammar) or 'lark' (llguidance, which has no empty literal)."""
@@ -85,6 +91,8 @@ def build_2rules(text, labels, fmt):
     from utils.grammar_tagging import _lit, _can_open, OPEN_PREFIX, OPEN_SUFFIX, CLOSE
 
     n = len(text)
+    if n == 0:
+        return _empty_input(fmt)
     o = lambda j: [] if j == n else [f"o{j}"]  # o_n is the empty string
     rules = [("start", [["o0"]]), ("open", [[_lit(OPEN_PREFIX), "(" + " | ".join(_lit(l) for l in labels) + ")", _lit(OPEN_SUFFIX)]])]
     for i, ch in enumerate(text):
@@ -102,6 +110,8 @@ def build_word(text, labels, fmt):
 
     parts = re.findall(r"\S+|\s+", text)  # words and the whitespace between them, in order
     m = len(parts)
+    if m == 0:
+        return _empty_input(fmt)
     w = lambda k: [f"w{k}"] if k < m else []  # w_m is the empty string
     rules = [("start", [["w0"]]), ("open", [[_lit(OPEN_PREFIX), "(" + " | ".join(_lit(l) for l in labels) + ")", _lit(OPEN_SUFFIX)]])]
     for k, p in enumerate(parts):
@@ -196,8 +206,12 @@ def run_engine(model_id, config, input_file):
         bm = lgt.allocate_token_bitmask(1, lt.vocab_size)
         base = rss_mb(); reset_peak()
         t0 = time.perf_counter()
+        # Per-character configs use inline literals, the encoding results/scaling_*.jsonl were measured with. build_lark's
+        # default now shares one rule per character, which moves the symbol cap from ~9.7k to ~23k characters with
+        # identical masks.
         g_text = {"llguidance-2rules": lambda: build_2rules(text, LABELS, "lark"),
-                  "llguidance-word": lambda: build_word(text, LABELS, "lark")}.get(config, lambda: build_lark(text, LABELS))
+                  "llguidance-word": lambda: build_word(text, LABELS, "lark")}.get(
+            config, lambda: build_lark(text, LABELS, shared_chars=False))
         # Every variant except plain "llguidance" gets the raised parser limits.
         m = llguidance.LLMatcher(lt, llguidance.grammar_from("lark", g_text()),
                                  limits=None if config == "llguidance" else llguidance_limits())

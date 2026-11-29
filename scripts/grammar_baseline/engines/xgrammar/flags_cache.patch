@@ -1,0 +1,89 @@
+XGrammar 0.2.9: per-matcher memory that grows with the square of the grammar size while decoding.
+
+Where: cpp/earley_parser.cc, EarleyParser::InitializeFsmStateFlags, introduced by commit 09a12a1
+"Cache parser state properties (#706)" (first released in 0.2.6; 0.2.5.post1 does not have it).
+
+What the original code does: fsm_state_flags_cache_ holds one std::vector<uint8_t> per grammar rule. The first time
+the parser asks for the flags of any state of rule r, it runs `flags_cache.resize(fsm.NumStates())`. But `fsm` is a
+view into the grammar's single complete FSM, so NumStates() is the state count of the WHOLE grammar (about 16.6 states
+per input character for build_ebnf), not of rule r. One matcher therefore allocates (rules visited) x (states in the
+grammar) bytes. Measured: about 16.6 * n^2 bytes for an n-character input, i.e. about one newly visited rule per
+input character (1.6 GB of growth at 10k characters). Nothing frees it: rollback and reset keep it, and every new
+matcher pays it again.
+
+What this patch changes: the cache becomes one std::unordered_map keyed by (rule_id, state_id), so only the states
+that are actually queried get an entry. The computed flags are the same: the SHA-256 over all next-token masks of the
+walk was identical for the patched and the official 0.2.9 build on the 2.7k and 5.3k inputs. With the patch, memory
+no longer grows during the walk: at 100k characters the 777 MB peak is reached while compiling and the walk adds
+nothing. Compilation also uses the parser, so it gets faster too (17 s instead of 72 s at 25k), but it still grows
+faster than linearly (107 s at 50k, 469 s at 100k).
+
+Apply to the 0.2.9 sdist (scripts/grammar_baseline/engines/xgrammar/build_patched.sh does this):
+    cd xgrammar-0.2.9 && patch -p1 < flags_cache.patch
+
+--- a/cpp/earley_parser.h
++++ b/cpp/earley_parser.h
+@@ -14,6 +14,7 @@
+ #include <queue>
+ #include <unordered_set>
+ #include <utility>
++#include <unordered_map>
+ #include <vector>
+ 
+ #include "grammar_impl.h"
+@@ -373,7 +374,12 @@
+   };
+ 
+   /*! \brief Lazily-computed FSM state properties, indexed by rule id and state id. */
+-  std::vector<std::vector<uint8_t>> fsm_state_flags_cache_;
++  // PATCHED: keyed by (rule_id, state_id). The original per-rule vectors were sized to the state count of the
++  // grammar's whole complete_fsm (per-rule FSMs are views into it), i.e. O(grammar) bytes per visited rule.
++  std::unordered_map<uint64_t, uint8_t> fsm_state_flags_cache_;
++  static uint64_t FlagsKey(int32_t rule_id, int32_t state_id) {
++    return (static_cast<uint64_t>(static_cast<uint32_t>(rule_id)) << 32) | static_cast<uint32_t>(state_id);
++  }
+ 
+   /*! \brief Whether each rule can match the empty string. */
+   std::vector<uint8_t> rule_is_nullable_;
+@@ -383,13 +389,9 @@
+ 
+   /*! \brief Return cached properties for a state in a per-rule FSM. */
+   uint8_t GetFsmStateFlags(int32_t rule_id, int32_t state_id) {
+-    XGRAMMAR_DCHECK(rule_id >= 0 && rule_id < static_cast<int32_t>(fsm_state_flags_cache_.size()));
+-    auto& flags_cache = fsm_state_flags_cache_[rule_id];
+-    if (!flags_cache.empty()) {
+-      XGRAMMAR_DCHECK(state_id >= 0 && state_id < static_cast<int32_t>(flags_cache.size()));
+-      if (flags_cache[state_id] != 0) {
+-        return flags_cache[state_id];
+-      }
++    auto it = fsm_state_flags_cache_.find(FlagsKey(rule_id, state_id));
++    if (it != fsm_state_flags_cache_.end()) {
++      return it->second;
+     }
+     return InitializeFsmStateFlags(rule_id, state_id);
+   }
+--- a/cpp/earley_parser.cc
++++ b/cpp/earley_parser.cc
+@@ -460,7 +460,6 @@
+ 
+ EarleyParser::EarleyParser(const Grammar& grammar, std::optional<ParserState> initial_state)
+     : grammar_(grammar),
+-      fsm_state_flags_cache_(grammar->NumRules()),
+       rule_is_nullable_(grammar->NumRules(), 0) {
+   if (!grammar->optimized) {
+     XGRAMMAR_LOG(FATAL) << "The grammar is not optimized. Please optimize the grammar before using "
+@@ -496,12 +495,8 @@
+ uint8_t EarleyParser::InitializeFsmStateFlags(int32_t rule_id, int32_t state_id) {
+   XGRAMMAR_DCHECK(grammar_->per_rule_fsms[rule_id].has_value());
+   const auto& fsm = grammar_->per_rule_fsms[rule_id]->GetFsm();
+-  auto& flags_cache = fsm_state_flags_cache_[rule_id];
+-  if (flags_cache.empty()) {
+-    flags_cache.resize(fsm.NumStates());
+-  }
+-  XGRAMMAR_DCHECK(state_id >= 0 && state_id < static_cast<int32_t>(flags_cache.size()));
+-  uint8_t& flags = flags_cache[state_id];
++  XGRAMMAR_DCHECK(state_id >= 0 && state_id < fsm.NumStates());
++  uint8_t& flags = fsm_state_flags_cache_[FlagsKey(rule_id, state_id)];
+   if (flags & kFsmStateInitialized) {
+     return flags;
+   }

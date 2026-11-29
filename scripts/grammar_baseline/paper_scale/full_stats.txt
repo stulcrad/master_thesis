@@ -1,0 +1,11 @@
+12 prediction files; arms: llguidance_tagging (54), token_aware (54), whole_sequence (54), xgrammar_tagging (54)
+llguidance_tagging   n= 54 hard 65.52 +- 4.00 (seeds 66.55, 68.90, 61.11)  soft 82.70 +- 5.37  wrong-text 0.0%  out-tok 2436
+token_aware          n= 54 hard 61.19 +- 5.69 (seeds 64.22, 64.72, 54.62)  soft 79.47 +- 7.07  wrong-text 0.0%  out-tok 2516
+whole_sequence       n= 54 hard 61.36 +- 1.57 (seeds 61.92, 62.57, 59.59)  soft 77.61 +- 3.04  wrong-text 0.0%  out-tok 2637
+xgrammar_tagging     n= 54 hard 65.44 +- 3.90 (seeds 66.55, 68.67, 61.11)  soft 82.62 +- 5.33  wrong-text 0.0%  out-tok 2436
+llguidance_tagging   - token_aware: hard +4.56 [+0.89, +9.93] p_boot=0.004 wins/losses 40/13 sign p=0.000  (pairs 54, unpaired 0)
+llguidance_tagging   - token_aware: soft +3.49 [+0.01, +8.25] p_boot=0.049 wins/losses 39/14 sign p=0.001  (pairs 54, unpaired 0)
+whole_sequence       - token_aware: hard +0.30 [-3.72, +5.51] p_boot=0.996 wins/losses 22/31 sign p=0.272  (pairs 54, unpaired 0)
+whole_sequence       - token_aware: soft -1.72 [-5.82, +3.26] p_boot=0.421 wins/losses 17/36 sign p=0.013  (pairs 54, unpaired 0)
+xgrammar_tagging     - token_aware: hard +4.47 [+0.73, +9.81] p_boot=0.007 wins/losses 40/13 sign p=0.000  (pairs 54, unpaired 0)
+xgrammar_tagging     - token_aware: soft +3.40 [-0.12, +8.31] p_boot=0.063 wins/losses 39/14 sign p=0.001  (pairs 54, unpaired 0)

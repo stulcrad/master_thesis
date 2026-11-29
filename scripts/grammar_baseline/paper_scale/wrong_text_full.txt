@@ -1,0 +1,4 @@
+llguidance_tagging   n= 54 exact= 54 not_exact=0 (of which equal after strip: 0) reported_wrong_text=0 malformed=0 bad_label=0 empty_spans=0 stray_markup=0 budget_hits=0
+token_aware          n= 54 exact= 54 not_exact=0 (of which equal after strip: 0) reported_wrong_text=0 malformed=0 bad_label=0 empty_spans=0 stray_markup=0 budget_hits=0
+whole_sequence       n= 54 exact= 54 not_exact=0 (of which equal after strip: 0) reported_wrong_text=0 malformed=0 bad_label=0 empty_spans=0 stray_markup=0 budget_hits=0
+xgrammar_tagging     n= 54 exact= 54 not_exact=0 (of which equal after strip: 0) reported_wrong_text=0 malformed=0 bad_label=0 empty_spans=0 stray_markup=0 budget_hits=0

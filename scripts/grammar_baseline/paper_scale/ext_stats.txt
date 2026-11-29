@@ -1,0 +1,14 @@
+paper TA files: ['conll2003_all_shard0of2_Qwen3.8-27B_think_False_sampling_constrained_think0_token_aware_bs64.jsonl', 'conll2003_all_shard1of2_Qwen3.8-27B_think_False_sampling_constrained_think0_token_aware_bs64.jsonl']
+new files: 6
+paired generations: 54 (TA only 0, new only 0); new arm {'xgrammar_tagging'}
+token_aware (paper)  hard 69.22 +- 5.48 (seeds 75.23, 67.95, 64.50)  soft 77.95  wrong-text 0/54  mid-word 51.0% of 6936 spans
+grammar (new)        hard 84.92 +- 1.13 (seeds 85.76, 83.63, 85.36)  soft 94.62  wrong-text 0/54  mid-word 0.1% of 5772 spans
+grammar - token_aware hard: +15.82 [+11.92, +20.81] p_boot=0.000 wins/losses 53/1
+grammar - token_aware soft: +16.76 [+13.36, +20.68] p_boot=0.000 wins/losses 54/0
+paper TA files: ['conll2003_all_gemma-4-31B-it_think_False_sampling_constrained_think0_token_aware_bs64.jsonl']
+new files: 2
+paired generations: 36 (TA only 18, new only 0); new arm {'xgrammar_tagging'}
+token_aware (paper)  hard 87.07 +- 0.39 (seeds 87.35, 86.79)  soft 96.06  wrong-text 0/36  mid-word 0.4% of 3723 spans
+grammar (new)        hard 87.07 +- 0.60 (seeds 87.50, 86.65)  soft 96.24  wrong-text 0/36  mid-word 0.0% of 3721 spans
+grammar - token_aware hard: -0.00 [-0.41, +0.41] p_boot=0.985 wins/losses 18/15
+grammar - token_aware soft: +0.18 [-0.11, +0.47] p_boot=0.237 wins/losses 19/10

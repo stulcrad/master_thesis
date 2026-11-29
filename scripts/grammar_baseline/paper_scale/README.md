@@ -96,3 +96,10 @@ FINAL (both shards, 54 paired generations): Token-Aware 69.22 +- 5.48 (seeds 75.
 gemma-4-31B-it control (seeds 42 and 43; seed 44 cancelled to save GPU time), 36 paired generations: Token-Aware 87.07
 +- 0.39, XGrammar 87.07 +- 0.60; paired hard 0.00 [-0.41, +0.41], p = 0.99, 18 wins / 15 losses; soft +0.18 [-0.11, +0.47];
 word cuts 0.4% vs 0.0%; wrong text 0/36. No gain where Token-Aware does not cut words, as the tokenizer explanation predicts.
+
+## Files added from the cluster runs
+
+- `runs/full/<arm>_s<seed>/` and `runs/ext/<model>_<shard>_s<seed>/`: the CSV/TXT summaries each job wrote.
+- `per_generation_metrics_ext.jsonl`: text-free per-generation counts of the Qwen3.8-27B and gemma-4-31B XGrammar runs.
+- `full_stats.txt`, `ext_stats.txt`, `wrong_text_full.txt`, `wrong_text_ext.txt`, `snap_rescore.txt`: outputs of the
+  analysis scripts. The prediction JSONLs (raw outputs with dataset text) are not in git; they are kept locally.
